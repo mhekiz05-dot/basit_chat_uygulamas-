@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Basit Chat</title>
+    <style>
+      body { margin: 0; padding-bottom: 3rem; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+      #form { background: rgba(0, 0, 0, 0.15); padding: 0.25rem; position: fixed; bottom: 0; left: 0; right: 0; display: flex; height: 3rem; box-sizing: border-box; backdrop-filter: blur(10px); }
+      #input { border: none; padding: 0 1rem; flex-grow: 1; border-radius: 2rem; margin: 0.25rem; }
+      #input:focus { outline: none; }
+      #form > button { background: #333; border: none; padding: 0 1rem; margin: 0.25rem; border-radius: 3px; outline: none; color: #fff; }
+      #messages { list-style-type: none; margin: 0; padding: 0; }
+      #messages > li { padding: 0.5rem 1rem; }
+      #messages > li:nth-child(odd) { background: #efefef; }
+    </style>
+  </head>
+  <body>
+    <ul id="messages"></ul>
+    
+    <p id="typing-indicator" style="padding-left: 1rem; height: 1.2rem; margin: 0;"></p>
+
+    <form id="form" action="">
+      <input id="input" autocomplete="off" /><button>Gönder</button>
+    </form>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+      // DÜZELTİLDİ: Temel değişkenler ve bağlantı en başa eklendi
+      const socket = io(); // Sunucuya bağlan
+
+      // Kullanıcı adını al
+      let kullaniciAdi = prompt("Sohbete hoş geldiniz! Lütfen adınızı girin:");
+      if (!kullaniciAdi) {
+        kullaniciAdi = "Anonim";
+      }
+
+      // EKLENDİ: Kullanıcı katılımını sunucuya bildir
+      socket.emit('kullanici katildi', kullaniciAdi);
+
+      // Gerekli HTML elementlerini seç
+      const form = document.getElementById('form');
+      const input = document.getElementById('input');
+      const messages = document.getElementById('messages');
+      const typingIndicator = document.getElementById('typing-indicator');
+
+      // --- OLAY DİNLEYİCİLERİ ---
+
+      // Form gönderildiğinde
+      form.addEventListener('submit', function(e) {
+        e.preventDefault();
+        if (input.value) {
+          const mesajVerisi = {
+            user: kullaniciAdi,
+            message: input.value
+          };
+          socket.emit('chat message', mesajVerisi); 
+          input.value = '';
+        }
+      });
+
+      // DÜZELTİLDİ: "Yazıyor..." sinyalini gönderen kod doğru yere taşındı
+      input.addEventListener('input', () => {
+        socket.emit('typing', kullaniciAdi);
+      });
+
+      // Sunucudan 'chat message' olayı geldiğinde
+      socket.on('chat message', function(data) {
+        const item = document.createElement('li');
+        item.innerHTML = `<span class="timestamp">[${data.time}]</span> <strong>${data.user}:</strong> ${data.message}`; 
+        messages.appendChild(item);
+        window.scrollTo(0, document.body.scrollHeight);
+      });
+
+      // EKLENDİ: Bağlanma ve ayrılma mesajlarını dinle
+      socket.on('kullanici baglandi mesaji', function(username) {
+        const item = document.createElement('li');
+        item.textContent = `${username} sohbete katıldı.`;
+        item.style.fontStyle = 'italic';
+        item.style.color = 'green';
+        messages.appendChild(item);
+        window.scrollTo(0, document.body.scrollHeight);
+      });
+
+      socket.on('kullanici ayrildi mesaji', function(username) {
+        const item = document.createElement('li');
+        item.textContent = `${username} sohbetten ayrıldı.`;
+        item.style.fontStyle = 'italic';
+        item.style.color = 'red';
+        messages.appendChild(item);
+        window.scrollTo(0, document.body.scrollHeight);
+      });
+
+      // "Yazıyor..." göstergesini yönet
+      let typingTimer;
+      socket.on('user typing', function(username) {
+        typingIndicator.textContent = `${username} yazıyor...`;
+        clearTimeout(typingTimer);
+        typingTimer = setTimeout(() => {
+          typingIndicator.textContent = '';
+        }, 3000);
+      });
+    </script>
+  </body>
+</html>
